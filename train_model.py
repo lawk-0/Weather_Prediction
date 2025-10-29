@@ -1,4 +1,5 @@
 import os
+import argparse
 
 import numpy as np
 import pandas as pd
@@ -56,11 +57,17 @@ def build_model(input_dim: int) -> keras.Model:
 
 
 def main():
+    parser = argparse.ArgumentParser(description='Train weather model.')
+    parser.add_argument(
+        '--data', default='synthetic_weather.csv', help='Path to dataset CSV'
+    )
+    args = parser.parse_args()
+
     rng_seed = 42
     tf.random.set_seed(rng_seed)
     np.random.seed(rng_seed)
 
-    data_path = 'synthetic_weather.csv'
+    data_path = args.data
     if not os.path.exists(data_path):
         raise FileNotFoundError(f"Dataset not found at {data_path}")
 
@@ -103,6 +110,7 @@ def main():
     mae = float(np.mean(np.abs(y_pred - y_test)))
     rmse = float(np.sqrt(np.mean((y_pred - y_test) ** 2)))
 
+    print(f"Dataset: {data_path}")
     print(f"Input features: {X_train.shape[1]}")
     print(f"Test MAE: {mae:.3f} °C, RMSE: {rmse:.3f} °C")
 
@@ -111,8 +119,8 @@ def main():
     dump(scaler_X, 'scaler_X.joblib')
     dump(scaler_y, 'scaler_y.joblib')
     print(
-        "Model and scalers saved: weather_model.h5, scaler_X.joblib, "
-        "scaler_y.joblib"
+        'Model and scalers saved: weather_model.h5, scaler_X.joblib, '
+        'scaler_y.joblib'
     )
 
 

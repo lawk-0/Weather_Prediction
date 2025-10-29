@@ -17,6 +17,7 @@ The model predicts the next-day temperature in degrees Celsius (°C).
 
 ## Project Structure
 - `Weather_Prediction_NN.ipynb`: Jupyter notebook containing model development
+- `clean_dataset.py`: Cleans synthetic dataset (e.g., precipitation realism)
 - `train_model.py`: Deterministic training script to (re)train and save artifacts
 - `app.py`: Streamlit web interface for predictions
 - `weather_model.h5`: Trained neural network model
@@ -42,6 +43,20 @@ streamlit run app.py
 - Inputs (7): temp_lag1, temp_lag2, humidity, wind_speed, pressure, precip, day_of_year
 - Output: Next-day temperature (°C)
 - Scalers: StandardScaler used for feature normalization and target inverse-transform
+
+## Data Cleaning (make synthetic precip more realistic)
+1) Clean the dataset:
+```bash
+python clean_dataset.py --input synthetic_weather.csv --output synthetic_weather_clean.csv
+```
+2) Retrain on the cleaned dataset:
+```bash
+python train_model.py --data synthetic_weather_clean.csv
+```
+3) Verify console output shows:
+- Dataset path (clean file)
+- Input features: 7
+- Reasonable MAE/RMSE
 
 ## Data
 The project uses synthetic weather data (`synthetic_weather.csv`) for training and testing the model.
