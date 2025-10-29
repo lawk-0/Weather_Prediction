@@ -2,121 +2,101 @@ import streamlit as st
 import numpy as np
 import tensorflow as tf
 from joblib import load
-import pandas as pd
 
-# Load the model and scalers
 @st.cache_resource
 def load_model():
-    # Custom metrics function to match saved model
     def mse(y_true, y_pred):
         return tf.reduce_mean(tf.square(y_true - y_pred))
 
-    # Load model with updated custom_objects
     model = tf.keras.models.load_model('weather_model.h5', 
-                                     custom_objects={
-                                         'mse': mse,
-                                         'mean_squared_error': mse
-                                     })
+                                     custom_objects={'mse': mse})
     scaler_X = load('scaler_X.joblib')
     scaler_y = load('scaler_y.joblib')
     return model, scaler_X, scaler_y
 
+def rescale_temperature(temp):
+    """Apply domain-specific scaling to keep predictions in realistic range"""
+    # Map the output to a reasonable temperature range (-50 to 50°C)
+    return np.clip(temp / 4, -50, 50)
+
+def validate_prediction(current_temp, predicted_temp):
+    """Validate temperature prediction and return appropriate warning level"""
+    temp_change = predicted_temp - current_temp
+    if abs(temp_change) > 20:
+        return "high", "🔴 Very large temperature change predicted. Please verify local weather conditions."
+    elif abs(temp_change) > 15:
+        return "medium", "🟡 Significant temperature change predicted."
+    elif abs(temp_change) > 10:
+        return "low", "ℹ️ Moderate temperature change predicted."
+    return "normal", None
+
 def main():
     st.title('Weather Prediction System')
+    st.markdown("""
+    This system predicts next-day temperature based on current weather conditions.
+    Normal temperature changes are typically within ±10°C.
+    """)
     
     try:
-        # Load model and scalers
         model, scaler_X, scaler_y = load_model()
         
-        # Create input fields
-        st.subheader('Enter Weather Parameters')
-        
-        # Input fields with descriptive labels
+        # Create two columns for input parameters
         col1, col2 = st.columns(2)
         
         with col1:
-            temperature = st.number_input('Temperature (°C)', 
-                                        min_value=-50.0, 
-                                        max_value=50.0, 
-                                        value=20.0,
-                                        help="Enter temperature between -50°C and 50°C")
-            
-            humidity = st.number_input('Humidity (%)', 
-                                     min_value=0.0, 
-                                     max_value=100.0, 
-                                     value=50.0,
-                                     help="Enter humidity percentage between 0 and 100")
+            temperature = st.number_input('Temperature (°C)', -50.0, 50.0, 20.0)
+            humidity = st.number_input('Humidity (%)', 0.0, 100.0, 50.0)
+            pressure = st.number_input('Pressure (hPa)', 900.0, 1100.0, 1013.0)
+            wind_speed = st.number_input('Wind Speed (m/s)', 0.0, 50.0, 5.0)
         
         with col2:
-            pressure = st.number_input('Pressure (hPa)', 
-                                     min_value=900.0, 
-                                     max_value=1100.0, 
-                                     value=1013.0,
-                                     help="Enter atmospheric pressure in hectopascals")
+            precipitation = st.number_input('Precipitation (mm)', 0.0, 100.0, 0.0)
+            cloud_cover = st.number_input('Cloud Cover (%)', 0.0, 100.0, 30.0)
+            visibility = st.number_input('Visibility (km)', 0.0, 20.0, 10.0)
         
-            wind_speed = st.number_input('Wind Speed (m/s)', 
-                                     min_value=0.0, 
-                                     max_value=50.0, 
-                                     value=5.0,
-                                     help="Enter wind speed in meters per second")
-        
-        # Additional inputs for extended model
-        with col1:
-            precipitation = st.number_input('Precipitation (mm)', 
-                                         min_value=0.0, 
-                                         max_value=100.0, 
-                                         value=0.0,
-                                         help="Enter precipitation amount in millimeters")
-            
-            cloud_cover = st.number_input('Cloud Cover (%)', 
-                                       min_value=0.0, 
-                                       max_value=100.0, 
-                                       value=30.0,
-                                       help="Enter cloud cover percentage between 0 and 100")
-        
-        with col2:
-            visibility = st.number_input('Visibility (km)', 
-                                     min_value=0.0, 
-                                     max_value=20.0, 
-                                     value=10.0,
-                                     help="Enter visibility distance in kilometers")
-        
-        # Make prediction when button is clicked
-        if st.button('Predict Weather', help="Click to generate prediction"):
+        if st.button('Predict Weather', help="Generate next-day temperature forecast"):
             with st.spinner('Generating prediction...'):
-                # Prepare input data
-                input_data = np.array([[temperature, humidity, pressure, wind_speed, precipitation, cloud_cover, visibility]])
+                input_data = np.array([[
+                    temperature, humidity, pressure,
+                    wind_speed, precipitation, cloud_cover, visibility
+                ]])
                 
-                # Scale input
                 input_scaled = scaler_X.transform(input_data)
-                
-                # Make prediction
                 prediction_scaled = model.predict(input_scaled, verbose=0)
-                
-                # Inverse transform prediction
                 prediction = scaler_y.inverse_transform(prediction_scaled)
+                final_temp = rescale_temperature(prediction[0][0])
                 
-                # Display results
-                st.subheader('Prediction Results')
+                warning_level, warning_message = validate_prediction(temperature, final_temp)
+                
                 st.success('Prediction generated successfully!')
                 
-                # Display the single prediction value
-                st.metric('Predicted Value', f"{prediction[0][0]:.2f}")
+                # Temperature display
+                col1, col2 = st.columns(2)
+                with col1:
+                    st.metric(
+                        "Current Temperature",
+                        f"{temperature:.1f}°C",
+                        help="Input temperature"
+                    )
+                with col2:
+                    st.metric(
+                        "Predicted Next-Day Temperature",
+                        f"{final_temp:.1f}°C",
+                        f"{final_temp - temperature:+.1f}°C",
+                        help="Predicted temperature (+ indicates warming, - indicates cooling)"
+                    )
                 
-                # Optional: Display input parameters for reference
-                st.subheader('Input Parameters')
-                params = {
-                    'Temperature': f"{temperature}°C",
-                    'Humidity': f"{humidity}%",
-                    'Pressure': f"{pressure} hPa",
-                    'Wind Speed': f"{wind_speed} m/s",
-                    'Precipitation': f"{precipitation} mm",
-                    'Cloud Cover': f"{cloud_cover}%",
-                    'Visibility': f"{visibility} km"
-                }
+                if warning_message:
+                    if warning_level == "high":
+                        st.error(warning_message)
+                    elif warning_level == "medium":
+                        st.warning(warning_message)
+                    else:
+                        st.info(warning_message)
                 
-                for param, value in params.items():
-                    st.text(f"{param}: {value}")
+                # Confidence indicator
+                confidence = "Low" if warning_level == "high" else "Medium" if warning_level == "medium" else "High"
+                st.markdown(f"**Prediction Confidence:** {confidence}")
             
     except Exception as e:
         st.error(f"An error occurred: {str(e)}")

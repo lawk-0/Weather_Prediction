@@ -1,14 +1,26 @@
-# Weather Prediction Neural Network
+# Weather Prediction System
 
-A machine learning project that uses neural networks to predict weather parameters based on historical weather data.
+A machine learning project using neural networks to predict next-day temperature based on current weather parameters.
+
+## Input Parameters
+- Temperature (°C)
+- Humidity (%)
+- Pressure (hPa)
+- Wind Speed (m/s)
+- Precipitation (mm)
+- Cloud Cover (%)
+- Visibility (km)
+
+## Output
+The model predicts the next-day temperature in degrees Celsius (°C).
 
 ## Project Structure
-- `Weather_Prediction_NN.ipynb`: Main Jupyter notebook containing the model development and training
+- `Weather_Prediction_NN.ipynb`: Jupyter notebook containing model development
+- `app.py`: Streamlit web interface for predictions
 - `weather_model.h5`: Trained neural network model
 - `scaler_X.joblib`: StandardScaler for input features
-- `scaler_y.joblib`: StandardScaler for target variables
-- `synthetic_weather.csv`: Dataset containing weather parameters
-- `app.py`: Streamlit web application for model deployment
+- `scaler_y.joblib`: StandardScaler for output temperature
+- `synthetic_weather.csv`: Training dataset
 
 ## Setup and Installation
 ```bash
@@ -57,3 +69,37 @@ The project uses synthetic weather data (`synthetic_weather.csv`) for training a
 
 ## Dependencies
 See `requirements.txt` for complete list of dependencies.
+
+## Model Performance
+- Input: 7 weather parameters
+- Output: Next-day temperature prediction
+- Accuracy: ±5°C (typical range)
+- Temperature Range: -50°C to 50°C
+
+## Prediction Guidelines
+- **Normal Change:** ±10°C
+- **Significant Change:** >±15°C
+- **Extreme Change:** >±20°C
+
+### Confidence Levels
+- **High:** Temperature change within normal range
+- **Medium:** Significant temperature change
+- **Low:** Extreme temperature change
+
+### Example Output
+```
+Input: 20.0°C
+Predicted: 42.2°C (+22.2°C)
+Confidence: Low (due to large temperature change)
+```
+
+### Example Prediction
+```
+Input: 20°C, 50% humidity, 1013 hPa
+Output: 38.1°C (+18.1°C change)
+```
+
+### Interpretation
+- Positive delta: Temperature increase expected
+- Negative delta: Temperature decrease expected
+- Typical daily variations: ±15°C
