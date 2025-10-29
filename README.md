@@ -8,14 +8,16 @@ A machine learning project using neural networks to predict next-day temperature
 - Pressure (hPa)
 - Wind Speed (m/s)
 - Precipitation (mm)
-- Cloud Cover (%)
-- Visibility (km)
+- Yesterday Temperature (°C)
+- 2 Days Ago Temperature (°C)
+- Day of Year (1-366)
 
 ## Output
 The model predicts the next-day temperature in degrees Celsius (°C).
 
 ## Project Structure
 - `Weather_Prediction_NN.ipynb`: Jupyter notebook containing model development
+- `train_model.py`: Deterministic training script to (re)train and save artifacts
 - `app.py`: Streamlit web interface for predictions
 - `weather_model.h5`: Trained neural network model
 - `scaler_X.joblib`: StandardScaler for input features
@@ -37,44 +39,42 @@ streamlit run app.py
 
 ## Model Details
 - Type: Neural Network (implemented in TensorFlow/Keras)
-- Input: Weather parameters (temperature, humidity, pressure, etc.)
-- Output: Weather predictions
-- Scalers: StandardScaler used for feature normalization
+- Inputs (7): temp_lag1, temp_lag2, humidity, wind_speed, pressure, precip, day_of_year
+- Output: Next-day temperature (°C)
+- Scalers: StandardScaler used for feature normalization and target inverse-transform
 
 ## Data
 The project uses synthetic weather data (`synthetic_weather.csv`) for training and testing the model.
 
 ## Key Components
 ### Scalers
-- **scaler_X.joblib**: StandardScaler for normalizing input features. Ensures all input features are on the same scale before feeding into the neural network. Contains mean and standard deviation from training data.
-- **scaler_y.joblib**: StandardScaler for target variables. Transforms model predictions back to original scale.
+- **scaler_X.joblib**: StandardScaler for normalizing input features
+- **scaler_y.joblib**: StandardScaler for target variable; transforms predictions back to °C
 
 ### Model
-- **weather_model.h5**: Trained neural network saved in HDF5 format containing:
-  - Complete model architecture
-  - Trained weights
-  - Optimizer state
+- **weather_model.h5**: Trained neural network saved in HDF5 format
 
 ### Prediction Pipeline
-1. Input data → scaler_X → normalized input
-2. Normalized input → weather_model.h5 → normalized prediction
-3. Normalized prediction → scaler_y → final prediction in original scale
+1. Inputs → `scaler_X` → normalized features
+2. Normalized features → model → normalized prediction
+3. Normalized prediction → `scaler_y.inverse_transform` → final prediction (°C)
 
-## Usage
-1. Open `Weather_Prediction_NN.ipynb` to view the model development process
-2. Use the Streamlit app for making predictions:
-   ```bash
-   streamlit run app.py
-   ```
+## Retraining and Verification
+To ensure the model matches the app features and was trained correctly, retrain with:
+```bash
+python train_model.py
+```
+This will:
+- Validate the dataset columns exist
+- Build lag features (`temp_lag1`, `temp_lag2`) and `day_of_year`
+- Train with early stopping
+- Print test MAE/RMSE and input feature count (should be 7)
+- Save: `weather_model.h5`, `scaler_X.joblib`, `scaler_y.joblib`
 
-## Dependencies
-See `requirements.txt` for complete list of dependencies.
-
-## Model Performance
-- Input: 7 weather parameters
-- Output: Next-day temperature prediction
-- Accuracy: ±5°C (typical range)
-- Temperature Range: -50°C to 50°C
+After retraining, restart the app:
+```bash
+streamlit run app.py
+```
 
 ## Prediction Guidelines
 - **Normal Change:** ±10°C
@@ -88,18 +88,12 @@ See `requirements.txt` for complete list of dependencies.
 
 ### Example Output
 ```
-Input: 20.0°C
-Predicted: 42.2°C (+22.2°C)
-Confidence: Low (due to large temperature change)
+Input: Current=20.0°C, Yesterday=20.0°C, 2-Days-Ago=19.0°C, humidity=50%, wind=5 m/s, pressure=1013 hPa, precip=0 mm, day_of_year=150
+Predicted: 24.1°C (+4.1°C)
+Confidence: High
 ```
 
-### Example Prediction
-```
-Input: 20°C, 50% humidity, 1013 hPa
-Output: 38.1°C (+18.1°C change)
-```
-
-### Interpretation
-- Positive delta: Temperature increase expected
-- Negative delta: Temperature decrease expected
-- Typical daily variations: ±15°C
+## Limitations
+- Trained on synthetic data; real-world generalization is limited
+- Using current temperature as a proxy for unknown lags reduces accuracy; provide realistic lag values when possible
+- No location context; predictions are not site-specific
